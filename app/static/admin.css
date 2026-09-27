@@ -41,6 +41,11 @@ a:hover { text-decoration: underline; }
 }
 
 .hero { margin-bottom: 16px; }
+.session-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
 .session-button {
   align-self: flex-start;
 }
@@ -211,6 +216,83 @@ select {
 .network-toggle-row strong { color: #f3c85b; font-size: 15px; }
 .network-toggle-row span { color: #c2d2cb; font-size: 13px; }
 .network-toggle-row a { overflow-wrap: anywhere; }
+
+.section-copy {
+  margin: 4px 0 0;
+  color: #9fb7ad;
+  font-size: 13px;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wifi-connect-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  margin-top: 14px;
+}
+
+.wifi-connect-form label {
+  display: grid;
+  gap: 5px;
+  color: #c2d2cb;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wifi-network-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.wifi-network-option {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(237, 245, 241, 0.07);
+  color: #edf5f1;
+  text-align: left;
+}
+
+.wifi-network-option:hover,
+.wifi-network-option.is-selected {
+  border-color: #f3c85b;
+  background: rgba(243, 200, 91, 0.12);
+}
+
+.wifi-network-option.is-connected { border-left: 3px solid #68d391; }
+.wifi-network-title,
+.wifi-network-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+.wifi-network-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wifi-network-meta { justify-content: flex-start; color: #9fb7ad; font-size: 12px; }
+.wifi-signal {
+  width: 54px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+.wifi-signal span { display: block; height: 100%; background: #9bcbb8; }
 
 .connection-status {
   display: inline-flex;
@@ -590,6 +672,58 @@ select {
 .save-bar button { min-width: 150px; }
 .empty { margin: 0; color: #9fb7ad; }
 
+.admin-keyboard {
+  position: fixed;
+  inset-inline: max(0px, calc((100vw - 1180px) / 2));
+  bottom: 0;
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  max-height: 44vh;
+  padding: 12px 18px 16px;
+  overflow: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 13, 11, 0.98);
+  box-shadow: 0 -16px 36px rgba(0, 0, 0, 0.38);
+}
+
+.admin-keyboard[hidden] { display: none; }
+.admin-keyboard-open .admin-shell { padding-bottom: 390px; }
+.admin-keyboard-preview {
+  min-height: 26px;
+  overflow: hidden;
+  color: #f3c85b;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-keyboard-keys { display: grid; gap: 6px; }
+.admin-keyboard-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.admin-keyboard-key {
+  width: clamp(38px, 6.5vw, 68px);
+  min-height: 40px;
+  padding: 0 8px;
+  background: #edf5f1;
+  color: #101614;
+}
+.admin-keyboard-key.is-action { width: auto; min-width: 70px; }
+.admin-keyboard-key.is-space { flex: 1 1 260px; max-width: 420px; }
+.admin-keyboard-key.is-enter { margin-left: auto; background: #f3c85b; }
+
+.admin-keyboard-key:focus-visible,
+.admin-shell a:focus-visible,
+.admin-shell button:focus-visible,
+.admin-shell input:focus-visible,
+.admin-shell select:focus-visible,
+.admin-shell textarea:focus-visible {
+  outline: 3px solid #9bcbb8;
+  outline-offset: 2px;
+}
+
 @media (max-width: 780px) {
   .hero,
   .toolbar,
@@ -599,10 +733,14 @@ select {
     flex-direction: column;
   }
 
+  .session-actions { width: 100%; }
+
   .toolbar-actions,
   .login-row,
   .inline-form,
-  .site-form {
+  .site-form,
+  .wifi-connect-form,
+  .wifi-network-list {
     grid-template-columns: 1fr;
   }
 

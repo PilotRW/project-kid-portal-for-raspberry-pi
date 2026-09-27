@@ -354,30 +354,19 @@ def test_terminal_controls_use_kiosk_control_wrapper(monkeypatch):
     assert actions == ["terminal", "kiosk", "restart-kiosk", "reboot"]
 
 
-def test_kiosk_settings_include_debug_terminal_controls():
+def test_kiosk_settings_link_to_shared_admin_interface():
     client = TestClient(app)
 
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "exit-to-terminal" in response.text
-    assert "return-to-kiosk" in response.text
-    assert "restart-kiosk" in response.text
-    assert "reboot-system" in response.text
-    assert "refresh-monitoring" in response.text
+    assert 'href="/admin?source=kiosk"' in response.text
+    assert 'id="settings"' not in response.text
+    assert 'id="legacy-settings"' not in response.text
     assert "view-approval-form" in response.text
-    assert "parent-pin" in response.text
-    assert "view-pin" in response.text
-    assert "remote-pin" in response.text
-    assert "wifi-form" in response.text
-    assert "scan-wifi" in response.text
-    assert "display-mode" in response.text
-    assert "apply-display-mode" in response.text
     assert 'id="keyboard"' in response.text
-    assert "styles.css?v=20260822-01" in response.text
-    assert "Security" in response.text
-    assert "YouTube approval" in response.text
-    assert "app.js?v=20260913-02" in response.text
+    assert "styles.css?v=20260927-01" in response.text
+    assert "app.js?v=20260927-01" in response.text
 
 
 def test_remote_admin_includes_viewing_pin_control():
@@ -419,8 +408,14 @@ def test_remote_admin_includes_viewing_pin_control():
     assert "content-lan-url" in response.text
     assert "data-rule-filter=\"blocked_keywords\"" in response.text
     assert "data-rule-count=\"blocked_keywords\"" in response.text
-    assert "admin.css?v=20260926-01" in response.text
-    assert "admin.js?v=20260926-01" in response.text
+    assert "wifi-form" in response.text
+    assert "scan-wifi" in response.text
+    assert "wifi-ssid" in response.text
+    assert "wifi-password" in response.text
+    assert "kiosk-home-link" in response.text
+    assert "admin-keyboard" in response.text
+    assert "admin.css?v=20260927-02" in response.text
+    assert "admin.js?v=20260927-02" in response.text
     assert 'href="/remote"' in response.text
 
 
@@ -759,6 +754,22 @@ def test_wifi_status_uses_pin(monkeypatch):
             return WifiStatus(state="100 (connected)", connection="Home")
 
     monkeypatch.setattr(main_module, "wifi_manager", FakeWifiManager())
+    client = TestClient(app)
+
+    response = client.post("/api/parent/wifi/status", json={"pin": "1234"})
+
+    assert response.status_code == 200
+    assert response.json()["connection"] == "Home"
+
+
+def test_admin_surface_proxies_wifi_status(monkeypatch):
+    async def fake_proxy(path, payload):
+        assert path == "/api/parent/wifi/status"
+        assert payload == {"pin": "1234"}
+        return {"state": "100 (connected)", "connection": "Home"}
+
+    monkeypatch.setenv("KID_PORTAL_SURFACE", "admin")
+    monkeypatch.setattr(main_module, "proxy_wifi_request", fake_proxy)
     client = TestClient(app)
 
     response = client.post("/api/parent/wifi/status", json={"pin": "1234"})

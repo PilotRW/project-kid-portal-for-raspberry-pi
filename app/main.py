@@ -55,6 +55,7 @@ NETWORK_ACCESS_STATE_PATH = Path(os.environ.get("KID_PORTAL_NETWORK_ACCESS_STATE
 SOFTWARE_UPDATE_REQUEST_PATH = Path(os.environ.get("KID_PORTAL_SOFTWARE_UPDATE_REQUEST", "/run/kid-portal/software-update.request"))
 SOFTWARE_UPDATE_LOG_PATH = Path(os.environ.get("KID_PORTAL_SOFTWARE_UPDATE_LOG", "/var/log/kid-portal-software-update.log"))
 GPU_STATS_PATH = Path(os.environ.get("KID_PORTAL_GPU_STATS_PATH", "/sys/class/drm/card0/device/gpu_stats"))
+KIOSK_INTERNAL_URL = os.environ.get("KID_PORTAL_KIOSK_INTERNAL_URL", "http://127.0.0.1:8080").rstrip("/")
 ADMIN_PIN_MAX_ATTEMPTS = int(os.environ.get("KID_PORTAL_ADMIN_PIN_MAX_ATTEMPTS", "8"))
 ADMIN_PIN_FINDTIME_SECONDS = int(os.environ.get("KID_PORTAL_ADMIN_PIN_FINDTIME_SECONDS", "600"))
 ADMIN_PIN_LOCKOUT_SECONDS = int(os.environ.get("KID_PORTAL_ADMIN_PIN_LOCKOUT_SECONDS", "600"))
@@ -184,6 +185,9 @@ ADMIN_SURFACE_ALLOWED_PATHS = {
     "/api/parent/display",
     "/api/parent/storage",
     "/api/parent/monitoring",
+    "/api/parent/wifi/status",
+    "/api/parent/wifi/scan",
+    "/api/parent/wifi/connect",
     "/api/parent/terminal/start",
     "/api/parent/kiosk/start",
     "/api/parent/kiosk/restart",
@@ -200,6 +204,22 @@ def is_admin_surface() -> bool:
 
 def is_admin_surface_path_allowed(path: str) -> bool:
     return path in ADMIN_SURFACE_ALLOWED_PATHS or path.startswith(ADMIN_SURFACE_ALLOWED_PREFIXES)
+
+
+async def proxy_wifi_request(path: str, payload: dict[str, object]) -> object:
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.post(f"{KIOSK_INTERNAL_URL}{path}", json=payload)
+    except httpx.RequestError as error:
+        raise HTTPException(status_code=503, detail="The local kiosk service is unavailable.") from error
+
+    if response.is_error:
+        try:
+            detail = response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        raise HTTPException(status_code=response.status_code, detail=detail or "Wi-Fi operation failed.")
+    return response.json()
 
 
 @app.middleware("http")
@@ -854,6 +874,8 @@ async def read_parent_monitoring(request: ParentPinRequest, http_request: Reques
 @app.post("/api/parent/wifi/status")
 async def read_parent_wifi_status(request: ParentPinRequest, http_request: Request) -> WifiStatus:
     verify_parent_pin(request.pin, http_request)
+    if is_admin_surface():
+        return await proxy_wifi_request("/api/parent/wifi/status", request.model_dump())
     try:
         return wifi_manager.status()
     except RuntimeError as error:
@@ -863,6 +885,8 @@ async def read_parent_wifi_status(request: ParentPinRequest, http_request: Reque
 @app.post("/api/parent/wifi/scan")
 async def scan_parent_wifi(request: ParentPinRequest, http_request: Request) -> dict[str, list[WifiNetwork]]:
     verify_parent_pin(request.pin, http_request)
+    if is_admin_surface():
+        return await proxy_wifi_request("/api/parent/wifi/scan", request.model_dump())
     try:
         return {"networks": wifi_manager.scan()}
     except RuntimeError as error:
@@ -872,6 +896,8 @@ async def scan_parent_wifi(request: ParentPinRequest, http_request: Request) -> 
 @app.post("/api/parent/wifi/connect")
 async def connect_parent_wifi(request: WifiConnectRequest, http_request: Request) -> WifiConnectResult:
     verify_parent_pin(request.pin, http_request)
+    if is_admin_surface():
+        return await proxy_wifi_request("/api/parent/wifi/connect", request.model_dump())
     try:
         return wifi_manager.connect(request.ssid, request.password)
     except ValueError as error:

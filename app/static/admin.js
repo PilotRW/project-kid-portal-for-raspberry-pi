@@ -2,6 +2,36 @@ const adminState = {
   pin: sessionStorage.getItem("kidPortalAdminPin") || "",
   config: null,
   activeTab: localStorage.getItem("kidPortalAdminTab") || "overview",
+  keyboardInput: null,
+  keyboardMode: "text",
+  keyboardLanguage: "en",
+};
+
+const isKioskAdmin = window.location.port === "8080" || new URLSearchParams(window.location.search).get("source") === "kiosk";
+const adminKeyboardLayouts = {
+  text: {
+    en: [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+      ["a", "s", "d", "f", "g", "h", "j", "k", "l"],
+      ["z", "x", "c", "v", "b", "n", "m"],
+      ["RU", "Back", "Space", "Clear", "Hide", "Enter"],
+    ],
+    ru: [
+      ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+      ["й", "ц", "у", "к", "е", "н", "г", "ш", "щ", "з"],
+      ["ф", "ы", "в", "а", "п", "р", "о", "л", "д"],
+      ["я", "ч", "с", "м", "и", "т", "ь", "б", "ю"],
+      ["EN", "Back", "Space", "Clear", "Hide", "Enter"],
+    ],
+  },
+  numeric: [
+    ["1", "2", "3"],
+    ["4", "5", "6"],
+    ["7", "8", "9"],
+    ["Clear", "0", "Back"],
+    ["Hide", "Enter"],
+  ],
 };
 
 const loginCard = document.querySelector("#login-card");
@@ -11,8 +41,11 @@ const saveStatus = document.querySelector("#save-status");
 const signOutButton = document.querySelector("#sign-out-admin");
 const saveBar = document.querySelector(".save-bar");
 const saveButton = document.querySelector("#save-config");
+const kioskHomeLink = document.querySelector("#kiosk-home-link");
 const configTabs = new Set(["security", "playback", "youtube", "websites"]);
 let softwareUpdatePollTimer = null;
+
+kioskHomeLink.hidden = !isKioskAdmin;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -56,6 +89,7 @@ async function loadAdminState() {
   adminPanel.hidden = false;
   signOutButton.hidden = false;
   sessionStorage.setItem("kidPortalAdminPin", adminState.pin);
+  loadWifiStatus({ silent: true });
 }
 
 function renderState(data) {
@@ -116,6 +150,7 @@ function activateTab(tabName) {
     saveButton.hidden = !saveable;
     saveBar.hidden = target === "overview";
   }
+  if (target === "network" && adminState.pin) loadWifiStatus({ silent: true });
 }
 
 function renderNetworkAccess(networkAccess, network = null) {
@@ -147,6 +182,118 @@ function renderNetwork(network) {
     `;
     list.appendChild(card);
   });
+}
+
+function setWifiConnectionStatus(status) {
+  const badge = document.querySelector("#wifi-connection-status");
+  if (!badge) return;
+  const connected = Boolean(status?.connection) || String(status?.state || "").toLowerCase().includes("(connected)");
+  badge.textContent = connected ? status.connection || "Connected" : "Not connected";
+  badge.classList.toggle("is-online", connected);
+  badge.classList.toggle("is-offline", !connected);
+}
+
+async function loadWifiStatus({ silent = false } = {}) {
+  const message = document.querySelector("#wifi-status");
+  if (!silent) message.textContent = "Checking Wi-Fi...";
+  try {
+    const status = await postJson("/api/parent/wifi/status", { pin: adminState.pin });
+    setWifiConnectionStatus(status);
+    if (!silent) message.textContent = status.connection ? `Connected to ${status.connection}.` : "Wi-Fi is not connected.";
+    return status;
+  } catch (error) {
+    setWifiConnectionStatus(null);
+    if (!silent) message.textContent = error.message || "Wi-Fi status unavailable.";
+    return null;
+  }
+}
+
+function renderWifiNetworks(networks) {
+  const list = document.querySelector("#wifi-list");
+  list.innerHTML = "";
+  if (!networks.length) {
+    list.innerHTML = '<p class="empty">No Wi-Fi networks found.</p>';
+    return;
+  }
+  networks.forEach((network) => {
+    const signal = Math.max(0, Math.min(100, Number(network.signal) || 0));
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `wifi-network-option${network.connected ? " is-connected" : ""}`;
+    button.dataset.wifiSsid = network.ssid;
+    button.dataset.wifiOpen = String(!network.security || network.security === "Open");
+    button.innerHTML = `
+      <span class="wifi-network-title">
+        <strong>${escapeHtml(network.ssid)}</strong>
+        ${network.connected ? '<span class="network-state">Connected</span>' : ""}
+      </span>
+      <span class="wifi-network-meta">
+        <span>${escapeHtml(network.security || "Open")}</span>
+        <span class="wifi-signal" aria-label="Signal ${signal}%"><span style="width: ${signal}%"></span></span>
+        <span>${signal}%</span>
+      </span>
+    `;
+    list.appendChild(button);
+  });
+}
+
+async function scanWifi() {
+  const button = document.querySelector("#scan-wifi");
+  const message = document.querySelector("#wifi-status");
+  button.disabled = true;
+  message.textContent = "Scanning for Wi-Fi networks...";
+  try {
+    const data = await postJson("/api/parent/wifi/scan", { pin: adminState.pin });
+    renderWifiNetworks(data.networks || []);
+    message.textContent = `${data.networks?.length || 0} network${data.networks?.length === 1 ? "" : "s"} found.`;
+    await loadWifiStatus({ silent: true });
+  } catch (error) {
+    message.textContent = error.message || "Wi-Fi scan failed.";
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function selectWifiNetwork(button) {
+  document.querySelectorAll(".wifi-network-option").forEach((item) => item.classList.remove("is-selected"));
+  button.classList.add("is-selected");
+  document.querySelector("#wifi-ssid").value = button.dataset.wifiSsid || "";
+  const password = document.querySelector("#wifi-password");
+  password.value = "";
+  if (button.dataset.wifiOpen === "true") {
+    document.querySelector("#wifi-form button[type='submit']").focus();
+  } else {
+    password.focus();
+  }
+}
+
+async function connectWifi(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const message = document.querySelector("#wifi-status");
+  const ssid = document.querySelector("#wifi-ssid").value.trim();
+  const passwordInput = document.querySelector("#wifi-password");
+  if (!ssid) {
+    message.textContent = "Choose a network or enter its SSID.";
+    return;
+  }
+  Array.from(form.elements).forEach((element) => { element.disabled = true; });
+  message.textContent = `Connecting to ${ssid}...`;
+  try {
+    const result = await postJson("/api/parent/wifi/connect", {
+      pin: adminState.pin,
+      ssid,
+      password: passwordInput.value || null,
+    });
+    passwordInput.value = "";
+    message.textContent = result.message || "Connection requested. This page may disconnect while the Pi changes networks.";
+    await loadWifiStatus({ silent: true });
+  } catch (error) {
+    passwordInput.value = "";
+    message.textContent = error.message || "Connection requested. Reopen the admin page on the Pi's new address.";
+  } finally {
+    Array.from(form.elements).forEach((element) => { element.disabled = false; });
+  }
 }
 
 function renderZeroTier(zerotier) {
@@ -709,6 +856,144 @@ function lockAdmin() {
   loginStatus.textContent = "Signed out.";
 }
 
+function shouldUseAdminKeyboard(element) {
+  if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) return false;
+  if (element.disabled || element.readOnly || element.dataset.keyboard === "off") return false;
+  return !["button", "checkbox", "file", "hidden", "radio", "range", "reset", "submit"].includes(element.type);
+}
+
+function adminKeyboardMode(element) {
+  return element.inputMode === "numeric" || element.type === "number" || element.type === "tel" ? "numeric" : "text";
+}
+
+function adminKeyboardPreview(element) {
+  if (!element) return "";
+  if (element.type === "password" && element.value) return "•".repeat(element.value.length);
+  return element.value || element.placeholder || "";
+}
+
+function renderAdminKeyboard() {
+  const keyboard = document.querySelector("#admin-keyboard");
+  const keys = document.querySelector("#admin-keyboard-keys");
+  document.querySelector("#admin-keyboard-preview").textContent = adminKeyboardPreview(adminState.keyboardInput);
+  keys.innerHTML = "";
+  const layout = adminState.keyboardMode === "numeric"
+    ? adminKeyboardLayouts.numeric
+    : adminKeyboardLayouts.text[adminState.keyboardLanguage];
+  layout.forEach((row) => {
+    const rowNode = document.createElement("div");
+    rowNode.className = "admin-keyboard-row";
+    row.forEach((key) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "admin-keyboard-key";
+      button.textContent = key;
+      if (["RU", "EN", "Back", "Space", "Clear", "Hide", "Enter"].includes(key)) button.classList.add("is-action");
+      if (key === "Space") button.classList.add("is-space");
+      if (key === "Enter") button.classList.add("is-enter");
+      button.addEventListener("click", () => pressAdminKeyboardKey(key));
+      rowNode.appendChild(button);
+    });
+    keys.appendChild(rowNode);
+  });
+  keyboard.hidden = false;
+}
+
+function showAdminKeyboard(element) {
+  if (!isKioskAdmin || !shouldUseAdminKeyboard(element)) return;
+  adminState.keyboardInput = element;
+  adminState.keyboardMode = adminKeyboardMode(element);
+  document.body.classList.add("admin-keyboard-open");
+  renderAdminKeyboard();
+}
+
+function hideAdminKeyboard({ restoreFocus = false } = {}) {
+  const input = adminState.keyboardInput;
+  document.querySelector("#admin-keyboard").hidden = true;
+  document.body.classList.remove("admin-keyboard-open");
+  adminState.keyboardInput = null;
+  if (restoreFocus && input) input.focus({ preventScroll: true });
+}
+
+function pressAdminKeyboardKey(key) {
+  const input = adminState.keyboardInput;
+  if (!input) return;
+  if (key === "Hide") {
+    hideAdminKeyboard({ restoreFocus: true });
+    return;
+  }
+  if (key === "RU" || key === "EN") {
+    adminState.keyboardLanguage = key === "RU" ? "ru" : "en";
+    renderAdminKeyboard();
+    return;
+  }
+  if (key === "Enter") {
+    const form = input.form;
+    hideAdminKeyboard();
+    if (form) form.requestSubmit();
+    return;
+  }
+  if (key === "Back") input.value = input.value.slice(0, -1);
+  else if (key === "Clear") input.value = "";
+  else if (key === "Space") input.value += " ";
+  else input.value += key;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  renderAdminKeyboard();
+}
+
+function visibleAdminControls() {
+  return [...document.querySelectorAll("a[href], button, input, select, textarea")]
+    .filter((element) => !element.disabled && !element.hidden && element.offsetParent !== null);
+}
+
+function moveAdminFocus(direction) {
+  const controls = visibleAdminControls();
+  if (!controls.length) return;
+  const current = controls.includes(document.activeElement) ? document.activeElement : controls[0];
+  const currentRect = current.getBoundingClientRect();
+  const currentX = currentRect.left + currentRect.width / 2;
+  const currentY = currentRect.top + currentRect.height / 2;
+  let best = null;
+  let bestScore = Number.POSITIVE_INFINITY;
+  controls.forEach((candidate) => {
+    if (candidate === current) return;
+    const rect = candidate.getBoundingClientRect();
+    const dx = rect.left + rect.width / 2 - currentX;
+    const dy = rect.top + rect.height / 2 - currentY;
+    const primary = direction === "left" ? -dx : direction === "right" ? dx : direction === "up" ? -dy : dy;
+    if (primary <= 0) return;
+    const secondary = direction === "left" || direction === "right" ? Math.abs(dy) : Math.abs(dx);
+    const score = primary + secondary * 2.5;
+    if (score < bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  });
+  const target = best || current;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+if (isKioskAdmin) {
+  document.querySelectorAll("input, textarea").forEach((element) => {
+    element.addEventListener("focus", () => showAdminKeyboard(element));
+    element.addEventListener("click", () => showAdminKeyboard(element));
+    element.addEventListener("input", () => {
+      if (adminState.keyboardInput === element) renderAdminKeyboard();
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key.startsWith("Arrow")) {
+      event.preventDefault();
+      moveAdminFocus(event.key.replace("Arrow", "").toLowerCase());
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      if (!document.querySelector("#admin-keyboard").hidden) hideAdminKeyboard({ restoreFocus: true });
+      else window.location.assign("/");
+    }
+  });
+}
+
 document.querySelector("#login-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   adminState.pin = document.querySelector("#pin").value;
@@ -734,6 +1019,12 @@ document.querySelector("#apply-display-mode").addEventListener("click", applyDis
 document.querySelector("#youtube-key-form").addEventListener("submit", saveYouTubeKey);
 document.querySelector("#clear-youtube-key").addEventListener("click", clearYouTubeKey);
 document.querySelector("#content-lan-toggle").addEventListener("change", updateContentLanAccess);
+document.querySelector("#scan-wifi").addEventListener("click", scanWifi);
+document.querySelector("#wifi-form").addEventListener("submit", connectWifi);
+document.querySelector("#wifi-list").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-wifi-ssid]");
+  if (button) selectWifiNetwork(button);
+});
 document.querySelector("#clear-history").addEventListener("click", async () => {
   await postJson("/api/admin/youtube/history/clear", { pin: adminState.pin });
   await loadAdminState();

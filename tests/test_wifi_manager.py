@@ -28,3 +28,16 @@ def test_wifi_status_parses_connection(monkeypatch):
 
     assert status.state == "100 (connected)"
     assert status.connection == "Home:TV"
+
+
+def test_wifi_status_hides_netplan_profile_prefix(monkeypatch):
+    manager = WifiManager()
+    monkeypatch.setattr(
+        manager,
+        "_run",
+        lambda args: "GENERAL.STATE:100 (connected)\nGENERAL.CONNECTION:netplan-wlan0-Home\n",
+    )
+
+    status = manager.status()
+
+    assert status.connection == "Home"

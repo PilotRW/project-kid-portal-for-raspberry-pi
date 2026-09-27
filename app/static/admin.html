@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kid Portal Admin</title>
-    <link rel="stylesheet" href="/static/admin.css?v=20260926-01" />
+    <link rel="stylesheet" href="/static/admin.css?v=20260927-02" />
   </head>
   <body>
     <main class="admin-shell">
@@ -13,7 +13,10 @@
           <p class="eyebrow">Kid Portal</p>
           <h1>Settings</h1>
         </div>
-        <button id="sign-out-admin" type="button" class="secondary session-button" hidden>Sign out</button>
+        <div class="session-actions">
+          <a id="kiosk-home-link" class="kiosk-link" href="/" hidden>Home</a>
+          <button id="sign-out-admin" type="button" class="secondary session-button" hidden>Sign out</button>
+        </div>
       </section>
 
       <section id="login-card" class="panel login-panel">
@@ -107,6 +110,32 @@
               </label>
             </div>
             <div id="network-list" class="network-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="section-heading">
+              <div>
+                <h2>Wi-Fi</h2>
+                <p class="section-copy">Join a nearby network without leaving the admin page.</p>
+              </div>
+              <div class="section-actions">
+                <span id="wifi-connection-status" class="connection-status">Checking</span>
+                <button id="scan-wifi" class="secondary" type="button">Scan</button>
+              </div>
+            </div>
+            <form id="wifi-form" class="wifi-connect-form">
+              <label>
+                Network name (SSID)
+                <input id="wifi-ssid" type="text" autocomplete="off" required />
+              </label>
+              <label>
+                Password
+                <input id="wifi-password" type="password" autocomplete="new-password" placeholder="leave blank for an open network" />
+              </label>
+              <button type="submit">Connect</button>
+            </form>
+            <div id="wifi-list" class="wifi-network-list"></div>
+            <p id="wifi-status" class="status" role="status"></p>
           </section>
 
           <section class="panel">
@@ -430,6 +459,10 @@
         </section>
       </section>
     </main>
-    <script src="/static/admin.js?v=20260926-01"></script>
+    <section id="admin-keyboard" class="admin-keyboard" aria-label="On-screen keyboard" hidden>
+      <div id="admin-keyboard-preview" class="admin-keyboard-preview"></div>
+      <div id="admin-keyboard-keys" class="admin-keyboard-keys"></div>
+    </section>
+    <script src="/static/admin.js?v=20260927-02"></script>
   </body>
 </html>

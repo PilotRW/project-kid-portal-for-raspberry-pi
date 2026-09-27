@@ -56,6 +56,8 @@ class WifiManager:
         connection = values.get("GENERAL.CONNECTION")
         if connection in {"", "--"}:
             connection = None
+        elif connection.startswith("netplan-wlan0-"):
+            connection = connection.removeprefix("netplan-wlan0-")
         return WifiStatus(state=state, connection=connection)
 
     def connect(self, ssid: str, password: str | None = None) -> WifiConnectResult:
