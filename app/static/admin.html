@@ -4,17 +4,18 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kid Portal Admin</title>
-    <link rel="stylesheet" href="/static/admin.css?v=20260927-02" />
+    <link rel="stylesheet" href="/static/admin.css?v=20260927-03" />
   </head>
   <body>
     <main class="admin-shell">
       <section class="hero">
         <div>
           <p class="eyebrow">Kid Portal</p>
-          <h1>Settings</h1>
+          <h1 id="admin-page-title">Admin</h1>
         </div>
         <div class="session-actions">
           <a id="kiosk-home-link" class="kiosk-link" href="/" hidden>Home</a>
+          <a class="kiosk-link" href="/remote">Remote</a>
           <button id="sign-out-admin" type="button" class="secondary session-button" hidden>Sign out</button>
         </div>
       </section>
@@ -37,7 +38,6 @@
             <h2 id="host-name">Portal</h2>
           </div>
           <div class="toolbar-actions">
-            <a class="kiosk-link" href="/remote" target="_blank" rel="noreferrer">Remote</a>
             <button id="refresh-state" type="button">Refresh</button>
           </div>
         </div>
@@ -463,6 +463,6 @@
       <div id="admin-keyboard-preview" class="admin-keyboard-preview"></div>
       <div id="admin-keyboard-keys" class="admin-keyboard-keys"></div>
     </section>
-    <script src="/static/admin.js?v=20260927-02"></script>
+    <script src="/static/admin.js?v=20260927-03"></script>
   </body>
 </html>

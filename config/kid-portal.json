@@ -16,6 +16,11 @@
       "url": "https://rezka.ag/"
     },
     {
+      "domain": "nd.hdrezka.pl",
+      "label": "HD Rezka",
+      "url": "https://nd.hdrezka.pl/"
+    },
+    {
       "domain": "kids.orf.at",
       "label": "ORF KiDS",
       "url": "https://kids.orf.at/"
@@ -27,6 +32,7 @@
     }
   ],
   "web_allowlist": [
+    "garri-potter.net",
     "csoph-api.orf.at",
     "data-d6e13c60e8.orf.at",
     "pipe.orf.at",

@@ -42,10 +42,12 @@ const signOutButton = document.querySelector("#sign-out-admin");
 const saveBar = document.querySelector(".save-bar");
 const saveButton = document.querySelector("#save-config");
 const kioskHomeLink = document.querySelector("#kiosk-home-link");
+const adminPageTitle = document.querySelector("#admin-page-title");
 const configTabs = new Set(["security", "playback", "youtube", "websites"]);
 let softwareUpdatePollTimer = null;
 
 kioskHomeLink.hidden = !isKioskAdmin;
+adminPageTitle.textContent = isKioskAdmin ? "Settings" : "Admin";
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({

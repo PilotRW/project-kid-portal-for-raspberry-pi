@@ -17,6 +17,7 @@ REMOVED_DEFAULT_SITE_DOMAINS = {
 }
 
 MANAGED_DEFAULT_SITE_DOMAINS = {
+    "nd.hdrezka.pl",
     "kids.orf.at",
     "on.orf.at",
 }

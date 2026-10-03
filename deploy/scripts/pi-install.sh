@@ -115,6 +115,8 @@ chmod 644 "$CONFIG_DIR/lan-cidr"
 if [[ ! -f "$CONFIG_DIR/config.json" ]]; then
   install -m 664 -o root -g "$PI_USER" "$APP_DIR/config/kid-portal.json" "$CONFIG_DIR/config.json"
 else
+  python3 "$APP_DIR/deploy/merge_filter_rules.py" \
+    "$APP_DIR/config/kid-portal.json" "$CONFIG_DIR/config.json"
   chown root:"$PI_USER" "$CONFIG_DIR/config.json"
   chmod 664 "$CONFIG_DIR/config.json"
 fi

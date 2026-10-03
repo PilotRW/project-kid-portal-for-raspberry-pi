@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 import app.main as main_module
@@ -414,9 +417,10 @@ def test_remote_admin_includes_viewing_pin_control():
     assert "wifi-password" in response.text
     assert "kiosk-home-link" in response.text
     assert "admin-keyboard" in response.text
-    assert "admin.css?v=20260927-02" in response.text
-    assert "admin.js?v=20260927-02" in response.text
+    assert "admin.css?v=20260927-03" in response.text
+    assert "admin.js?v=20260927-03" in response.text
     assert 'href="/remote"' in response.text
+    assert 'id="admin-page-title"' in response.text
 
 
 def test_admin_surface_uses_admin_as_default(monkeypatch):
@@ -426,8 +430,19 @@ def test_admin_surface_uses_admin_as_default(monkeypatch):
     response = client.get("/")
 
     assert response.status_code == 200
-    assert "Settings" in response.text
+    assert "Admin" in response.text
     assert "login-form" in response.text
+
+
+def test_default_sites_include_hd_rezka():
+    config = json.loads(Path("config/kid-portal.json").read_text())
+
+    assert {
+        "domain": "nd.hdrezka.pl",
+        "label": "HD Rezka",
+        "url": "https://nd.hdrezka.pl/",
+    } in config["allowed_sites"]
+    assert "garri-potter.net" in config["web_allowlist"]
 
 
 def test_admin_surface_blocks_content_routes(monkeypatch):
