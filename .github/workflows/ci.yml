@@ -26,6 +26,7 @@ jobs:
           bash -n deploy/check-pi.sh
           bash -n deploy/scripts/pi-install.sh
           sh -n deploy/scripts/kid-portal-display-mode.sh
+          sh -n deploy/scripts/kid-portal-launch-chromium.sh
           sh -n deploy/scripts/kid-portal-kiosk-control.sh
           sh -n deploy/scripts/kid-portal-network-access.sh
           sh -n deploy/scripts/kid-portal-software-update.sh
@@ -33,3 +34,7 @@ jobs:
           sh -n deploy/scripts/kid-portal-wifi-watchdog.sh
           sh -n deploy/scripts/kid-portal-youtube-key.sh
           sh -n deploy/scripts/kid-portal-zerotier-status.sh
+      - name: Media guard JavaScript syntax
+        run: |
+          node --check deploy/chromium/media-guard/media.js
+          node --check deploy/chromium/media-guard/background.js

@@ -23,7 +23,7 @@ Raspberry Pi 4 should remain compatible with the same architecture, but should b
 - `app/static/` - TV-friendly kiosk UI controlled by arrow keys, OK, and Back/Escape.
 - `deploy/systemd/` - systemd units for kiosk app, LAN admin, firewall toggle helper, and Chromium launcher.
 - `deploy/scripts/` - privileged helper scripts used by narrow systemd units.
-- `deploy/chromium/` - Chromium policy template.
+- `deploy/chromium/` - Chromium policy template and the internal media guard extension.
 
 ## Local Run
 
@@ -37,6 +37,16 @@ uvicorn app.main:app --reload --host 127.0.0.1 --port 8080
 Open `http://127.0.0.1:8080`.
 
 On the Pi, Chromium uses `http://127.0.0.1:8080/` over HDMI. LAN access to content on port `8080` is closed by default and can be opened from Settings when needed.
+
+The kiosk loads only its internal Media Guard extension. It pauses media in hidden documents, releases audio/video sources when a page or iframe unloads, and closes other tabs in the kiosk window when the Home page opens. This also covers third-party players such as Rezka; Home from the keyboard and phone remote uses the same browser navigation.
+
+Browser regression checks for the guard run in an isolated Chromium profile with synthetic audio, without changing the running kiosk:
+
+```bash
+.venv/bin/python tests/browser_media_guard_smoke.py
+```
+
+This check requires Chromium and `websockets` (included with `uvicorn[standard]`). Run it in a test environment without a policy that prohibits DevTools attachment. It checks source release on navigation, detached iframe cleanup, and background tab closure on Home.
 
 ## Remote Admin
 

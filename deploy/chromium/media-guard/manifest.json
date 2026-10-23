@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Kid Portal Media Guard",
+  "version": "1.0.0",
+  "permissions": ["webNavigation", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": {"service_worker": "background.js"},
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["media.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_origin_as_fallback": true
+  }]
+}

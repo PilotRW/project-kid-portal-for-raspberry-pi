@@ -3,6 +3,7 @@ set -eu
 
 XRANDR_BIN="${XRANDR_BIN:-xrandr}"
 URL="${KID_PORTAL_KIOSK_URL:-http://127.0.0.1:8080/}"
+MEDIA_GUARD=/opt/kid-portal/deploy/chromium/media-guard
 
 /usr/local/sbin/kid-portal-display-mode || true
 
@@ -29,7 +30,8 @@ exec /usr/bin/chromium \
   --no-first-run \
   --no-default-browser-check \
   --disable-restore-session-state \
-  --disable-extensions \
+  --disable-extensions-except="$MEDIA_GUARD" \
+  --load-extension="$MEDIA_GUARD" \
   --disable-component-extensions-with-background-pages \
   --disable-background-networking \
   --disable-sync \

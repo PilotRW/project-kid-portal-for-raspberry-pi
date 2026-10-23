@@ -23,6 +23,8 @@ MANAGED_DEFAULT_SITE_DOMAINS = {
 }
 
 APPROVAL_NOT_BLOCKED = {
+    "mrbeast",
+    "mr beast",
     "minecraft",
     "roblox",
     "among us",
