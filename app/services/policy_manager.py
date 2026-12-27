@@ -3,6 +3,9 @@ from app.services.config_service import PortalConfig
 
 KIOSK_HOME_URL = "http://127.0.0.1:8080/"
 
+# Chromium matches query parameters after '?' in this URLAllowlist filter.
+HDREZKA_PLAYER = "https://.kurolesya.link:443/balancer-api/iframe?movie_id=*&token=*"
+
 LOCAL_KIOSK_ALLOWLIST = [
     "http://127.0.0.1:8080",
     "http://127.0.0.1:8080/*",
@@ -60,6 +63,8 @@ class PolicyManager:
         for domain in self.config.web_allowlist:
             if not self._is_reserved_youtube_domain(domain):
                 allowlist.extend(self._domain_patterns(domain))
+        if "nd.hdrezka.pl" in allowlist:
+            allowlist.append(HDREZKA_PLAYER)
         allowlist.extend(YOUTUBE_PLAYER_ALLOWLIST)
 
         return {

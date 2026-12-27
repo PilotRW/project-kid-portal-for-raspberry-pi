@@ -5,6 +5,7 @@ const state = {
   keyboardMode: "text",
   keyboardLanguage: "en",
   pendingApprovalVideo: null,
+  pendingApprovalStart: 0,
 };
 
 const views = {
@@ -15,22 +16,20 @@ const views = {
 const builtinTiles = [
   {
     label: "YouTube",
-    hint: "Curated search",
     action: "youtube",
-    visual: "play",
     theme: "youtube",
   },
 ];
 
 const siteTileThemes = [
-  { match: /wikipedia/i, visual: "W", theme: "wikipedia" },
-  { match: /khan/i, visual: "K", theme: "khan" },
-  { match: /disney/i, visual: "D+", theme: "disney" },
-  { match: /netflix/i, visual: "N", theme: "netflix" },
-  { match: /rezka/i, visual: "R", theme: "rezka" },
-  { match: /orf kids|kids\.orf/i, visual: "KiDS", theme: "orf-kids" },
-  { match: /orf live|on\.orf/i, visual: "ORF", theme: "orf-live" },
+  { match: /disney/i, theme: "disney" },
+  { match: /netflix/i, theme: "netflix" },
+  { match: /rezka/i, theme: "rezka" },
+  { match: /orf kids|kids\.orf/i, theme: "orf-kids" },
+  { match: /orf live|on\.orf/i, theme: "orf-live" },
 ];
+
+const sourceOrder = ["youtube", "rezka-hd", "netflix", "disney", "orf-kids"];
 
 const keyboardLayouts = {
   text: {
@@ -60,19 +59,31 @@ const keyboardLayouts = {
 
 function showView(name) {
   Object.entries(views).forEach(([key, node]) => node.classList.toggle("active", key === name));
+  document.querySelector(".shell").scrollTop = 0;
+  state.focusedIndex = 0;
   hideKeyboard();
   refreshFocus();
+  if (name === "home") focusElement(document.querySelector("#tiles button"));
 }
 
 function refreshFocus() {
-  const pageFocusables = [...document.querySelectorAll(".view.active button, .view.active input, .view.active select, .view.active textarea, .view.active .tile")]
+  const previous = state.focusables[state.focusedIndex];
+  const pageFocusables = [...document.querySelectorAll(".view.active button, .view.active input, .view.active select, .view.active textarea, .view.active a[href]")]
     .filter((item) => !item.disabled && item.offsetParent !== null);
   const keyboardFocusables = document.querySelector("#keyboard").hidden
     ? []
     : [...document.querySelectorAll("#keyboard button")].filter((item) => !item.disabled && item.offsetParent !== null);
   state.focusables = [...pageFocusables, ...keyboardFocusables];
-  state.focusedIndex = Math.min(state.focusedIndex, Math.max(state.focusables.length - 1, 0));
+  const preservedIndex = state.focusables.indexOf(previous);
+  state.focusedIndex = preservedIndex < 0
+    ? Math.min(state.focusedIndex, Math.max(state.focusables.length - 1, 0))
+    : preservedIndex;
   setFocus(state.focusedIndex);
+}
+
+function focusElement(element) {
+  const index = state.focusables.indexOf(element);
+  if (index >= 0) setFocus(index);
 }
 
 function setFocus(index) {
@@ -123,7 +134,7 @@ function directionalScore(direction, current, candidate) {
   const dy = candidate.y - current.y;
   const axisDistance = direction === "left" || direction === "right" ? Math.abs(dx) : Math.abs(dy);
   const crossDistance = direction === "left" || direction === "right" ? Math.abs(dy) : Math.abs(dx);
-  return axisDistance * 4 + crossDistance;
+  return axisDistance * 2 + crossDistance * 3;
 }
 
 function isCandidateInDirection(direction, current, candidate) {
@@ -148,9 +159,13 @@ function moveFocusDirection(direction) {
     return;
   }
   const current = focusCenter(currentElement);
+  const isHome = views.home.classList.contains("active");
+  const horizontal = direction === "left" || direction === "right";
   const candidates = state.focusables
     .map((element, index) => ({ element, index, ...focusCenter(element) }))
     .filter((candidate) => candidate.index !== state.focusedIndex && isCandidateInDirection(direction, current, candidate))
+    .filter((candidate) => !isHome || !horizontal ||
+      (candidate.rect.top < current.rect.bottom && candidate.rect.bottom > current.rect.top))
     .sort((a, b) => directionalScore(direction, current, a) - directionalScore(direction, current, b));
 
   if (candidates[0]) {
@@ -158,6 +173,7 @@ function moveFocusDirection(direction) {
     return;
   }
 
+  if (isHome) return;
   if (direction === "right" || direction === "down") {
     moveFocus(1);
   } else {
@@ -166,45 +182,50 @@ function moveFocusDirection(direction) {
 }
 
 async function loadTiles() {
-  const response = await fetch("/api/sites");
-  const sites = await response.json();
+  let sites = [];
+  try {
+    const response = await fetch("/api/sites");
+    if (!response.ok) throw new Error("Sources unavailable");
+    sites = await response.json();
+  } catch {
+    const status = document.querySelector("#sources-status");
+    status.hidden = false;
+    status.textContent = "Не вдалося завантажити джерела.";
+  }
   const tiles = [
     ...builtinTiles,
     ...sites.map((site) => ({
-      label: site.label,
-      hint: site.domain,
+      label: site.domain === "nd.hdrezka.pl" && site.label === "HD Rezka" ? "ХД Резка" : site.label,
       action: "site",
       url: site.url,
-      ...tileVisualForSite(site),
+      theme: site.domain === "nd.hdrezka.pl" ? "rezka-hd" : siteTileTheme(site),
     })),
   ];
+  const rank = (tile) => {
+    const index = sourceOrder.indexOf(tile.theme);
+    return index < 0 ? sourceOrder.length : index;
+  };
+  tiles.sort((a, b) => rank(a) - rank(b));
   const container = document.querySelector("#tiles");
   container.innerHTML = "";
   tiles.forEach((tile) => {
     const button = document.createElement("button");
-    button.className = `tile tile-${tile.theme}`;
+    button.className = `source-tile source-${tile.theme}`;
     button.type = "button";
+    const mark = tile.theme === "youtube" ? '<span class="source-play" aria-hidden="true"></span>' : "";
     button.innerHTML = `
-      <span class="tile-art" aria-hidden="true">
-        <span class="tile-symbol">${escapeHtml(tile.visual)}</span>
-      </span>
-      <span class="tile-copy">
-        <strong>${escapeHtml(tile.label)}</strong>
-        <small>${escapeHtml(tile.hint)}</small>
-      </span>
-    `;
+      <span class="source-art" aria-hidden="true"></span>
+      <span class="source-caption">${mark}<span class="source-name">${escapeHtml(tile.label)}</span></span>`;
     button.addEventListener("click", () => handleTile(tile));
     container.appendChild(button);
   });
   refreshFocus();
+  if (views.home.classList.contains("active")) focusElement(container.firstElementChild);
 }
 
-function tileVisualForSite(site) {
+function siteTileTheme(site) {
   const source = `${site.label} ${site.domain} ${site.url}`;
-  const known = siteTileThemes.find((item) => item.match.test(source));
-  if (known) return known;
-  const letter = (site.label || site.domain || "?").trim().charAt(0).toUpperCase() || "?";
-  return { visual: letter, theme: "default" };
+  return siteTileThemes.find((item) => item.match.test(source))?.theme || "default";
 }
 
 function handleTile(tile) {
@@ -213,8 +234,65 @@ function handleTile(tile) {
     loadYouTubeStatus();
     loadSearchHistory();
   }
-  if (tile.action === "settings") openSettings();
   if (tile.action === "site") window.location.href = tile.url;
+}
+
+function formatDuration(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const remainder = String(seconds % 60).padStart(2, "0");
+  return minutes < 60
+    ? `${minutes}:${remainder}`
+    : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
+}
+
+function renderMediaShelf(id, entries, resume) {
+  const section = document.querySelector(`#${id}`);
+  const grid = section.querySelector(".media-grid");
+  section.hidden = entries.length === 0;
+  grid.replaceChildren();
+  entries.forEach((video) => {
+    const button = document.createElement("button");
+    button.className = "media-card";
+    button.type = "button";
+    const duration = Number(video.duration_seconds);
+    const ratio = duration > 0 ? Math.min(Math.max((Number(video.position) || 0) / duration, 0), 1) : 0;
+    const thumbnail = video.thumbnail_url
+      ? `<img src="${escapeHtml(proxiedThumbnailUrl(video.thumbnail_url))}" alt="" loading="lazy">`
+      : "";
+    button.innerHTML = `
+      <span class="media-art">
+        <span aria-hidden="true">YouTube</span>
+        ${thumbnail}
+        ${duration > 0 ? `<span class="media-duration">${formatDuration(duration)}</span>` : ""}
+        ${resume && ratio > 0 ? `<span class="media-progress" aria-hidden="true"><span style="width:${ratio * 100}%"></span></span>` : ""}
+      </span>
+      <strong>${escapeHtml(video.title)}</strong>
+      <small>${escapeHtml(video.channel_title || "YouTube")}</small>`;
+    button.querySelector("img")?.addEventListener("error", (event) => event.target.remove(), { once: true });
+    button.addEventListener("click", () => {
+      const start = resume && Number.isSafeInteger(video.position) ? video.position : 0;
+      if (video.requires_approval) {
+        handleTile(builtinTiles[0]);
+        requestViewApproval(video, start);
+      } else {
+        openVideo(video.video_id, start);
+      }
+    });
+    grid.appendChild(button);
+  });
+}
+
+function renderHomeMedia() {
+  renderMediaShelf("recently-watched", viewedVideos.recent(), true);
+  renderMediaShelf("favorite-videos", viewedVideos.favorites(), false);
+}
+
+const clockFormat = new Intl.DateTimeFormat("uk-UA", { hour: "2-digit", minute: "2-digit" });
+function updateClock() {
+  const now = new Date();
+  const clock = document.querySelector("#portal-clock");
+  clock.dateTime = now.toISOString();
+  clock.textContent = clockFormat.format(now);
 }
 
 async function searchYouTube(event) {
@@ -341,12 +419,13 @@ async function clearSearchHistory() {
   loadSearchHistory();
 }
 
-function requestViewApproval(video) {
+function requestViewApproval(video, start = 0) {
   if (video.video_id.startsWith("demo-")) {
     document.querySelector("#youtube-status").textContent = "Demo result cannot be played. Configure YOUTUBE_API_KEY for live videos.";
     return;
   }
   state.pendingApprovalVideo = video;
+  state.pendingApprovalStart = start;
   document.querySelector("#view-approval-title").textContent = video.title;
   document.querySelector("#view-approval-pin").value = "";
   document.querySelector("#view-approval-panel").hidden = false;
@@ -379,15 +458,19 @@ async function unlockViewApproval(event) {
     return;
   }
   const data = await response.json();
-  window.location.href = data.watch_url;
+  window.location.href = data.watch_url + watchStartQuery(state.pendingApprovalStart);
 }
 
-function openVideo(videoId) {
+function watchStartQuery(start) {
+  return start >= 5 ? `?start=${start}` : "";
+}
+
+function openVideo(videoId, start = 0) {
   if (videoId.startsWith("demo-")) {
     document.querySelector("#youtube-status").textContent = "Demo result cannot be played. Configure YOUTUBE_API_KEY for live videos.";
     return;
   }
-  window.location.href = `/youtube/watch/${encodeURIComponent(videoId)}`;
+  window.location.href = `/youtube/watch/${encodeURIComponent(videoId)}${watchStartQuery(start)}`;
 }
 
 function proxiedThumbnailUrl(url) {
@@ -578,6 +661,12 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.addEventListener("focusin", (event) => {
+  const index = state.focusables.indexOf(event.target);
+  if (index >= 0 && index !== state.focusedIndex) {
+    state.focusables[state.focusedIndex]?.classList.remove("focus");
+    state.focusedIndex = index;
+    event.target.classList.add("focus");
+  }
   if (shouldUseKeyboard(event.target)) bindKeyboardInput(event.target);
 });
 document.addEventListener("click", (event) => {
@@ -598,6 +687,9 @@ document.querySelector("#cancel-view-approval").addEventListener("click", cancel
 document.querySelector("#clear-history").addEventListener("click", clearSearchHistory);
 
 async function bootPortal() {
+  updateClock();
+  window.setInterval(updateClock, 15000);
+  renderHomeMedia();
   await loadTiles();
   if (window.location.hash === "#youtube") {
     showView("youtube");

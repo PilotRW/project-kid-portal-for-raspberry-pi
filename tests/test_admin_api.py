@@ -369,7 +369,10 @@ def test_kiosk_settings_link_to_shared_admin_interface():
     assert "view-approval-form" in response.text
     assert 'id="keyboard"' in response.text
     assert "styles.css?v=20260927-01" in response.text
-    assert "app.js?v=20260927-01" in response.text
+    assert "/static/app.js?v=" in response.text
+    assert "/static/portal.css?v=" in response.text
+    assert 'id="recently-watched"' in response.text
+    assert 'id="favorite-videos"' in response.text
 
 
 def test_remote_admin_includes_viewing_pin_control():
@@ -875,6 +878,19 @@ def test_watch_page_sandboxes_youtube_embed(monkeypatch):
     assert "/api/usage/playback/heartbeat" in response.text
 
 
+def test_watch_resume_only_uses_in_range_offsets(monkeypatch):
+    monkeypatch.setattr(main_module, "youtube_service", FakeYouTubeLookup({"video-123": video_candidate("video-123")}))
+    client = TestClient(app)
+
+    resumed = client.get("/youtube/watch/video-123?start=90")
+    finished = client.get("/youtube/watch/video-123?start=600")
+
+    assert resumed.status_code == finished.status_code == 200
+    assert "&start=90" in resumed.text
+    assert "Science lesson for kids" in resumed.text
+    assert "&start=" not in finished.text
+
+
 def test_watch_page_blocks_filtered_video(monkeypatch):
     blocked_log = FakeBlockedLog()
     monkeypatch.setattr(
@@ -885,11 +901,12 @@ def test_watch_page_blocks_filtered_video(monkeypatch):
     monkeypatch.setattr(main_module, "youtube_blocked_log_service", blocked_log)
     client = TestClient(app)
 
-    response = client.get("/youtube/watch/video-123")
+    response = client.get("/youtube/watch/video-123?start=90")
 
     assert response.status_code == 200
     assert "This video is blocked by Kid Portal filters." in response.text
     assert "youtube-nocookie.com/embed/video-123" not in response.text
+    assert 'data-video-metadata="{}"' in response.text
     assert [entry.video.video_id for entry in blocked_log.entries] == ["video-123"]
 
 

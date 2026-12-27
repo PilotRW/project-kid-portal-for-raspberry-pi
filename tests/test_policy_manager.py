@@ -38,6 +38,18 @@ def test_policy_blocks_by_default_and_allows_configured_sites():
     assert policy["DownloadRestrictions"] == 3
 
 
+def test_hdrezka_only_allows_scoped_player_when_site_is_enabled():
+    config = PortalConfig(allowed_sites=[], web_allowlist=["rezka.ag"], parent=ParentConfig(pin_sha256="x"))
+    manager = PolicyManager(config)
+    assert not any("kurolesya.link" in rule for rule in manager.build_policy()["URLAllowlist"])
+
+    config.allowed_sites.append(SiteConfig(label="HD Rezka", url="https://nd.hdrezka.pl/", domain="nd.hdrezka.pl"))
+    rules = manager.build_policy()["URLAllowlist"]
+    assert [rule for rule in rules if "kurolesya.link" in rule] == [
+        "https://.kurolesya.link:443/balancer-api/iframe?movie_id=*&token=*"
+    ]
+
+
 def test_policy_never_allows_direct_youtube_ui_from_config():
     config = PortalConfig(
         allowed_sites=[

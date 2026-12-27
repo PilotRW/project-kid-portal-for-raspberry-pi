@@ -100,6 +100,17 @@ with tempfile.TemporaryDirectory(prefix="kid-media-test-") as profile:
                     break
                 time.sleep(0.1)
             assert evaluate(session, "!a.paused"), "Audio did not start"
+            spare, _ = new_page("http://127.0.0.1:8080/visibility-fixture")
+            call("Target.activateTarget", {"targetId": spare})
+            for _ in range(20):
+                if evaluate(session, "document.hidden"):
+                    break
+                time.sleep(0.1)
+            assert evaluate(session, "document.hidden"), "Visibility transition did not occur"
+            assert evaluate(session, "!a.paused"), "Temporary visibility change paused media"
+            call("Target.activateTarget", {"targetId": target})
+            call("Target.closeTarget", {"targetId": spare})
+            print("PASS: temporary visibility changes do not force a pause")
             # The isolated-world handler must pause media even when the site overrides pause().
             evaluate(session, "HTMLMediaElement.prototype.pause=()=>{}; window.dispatchEvent(new PageTransitionEvent('pagehide'))")
             assert evaluate(session, "a.paused && !a.getAttribute('src')"), "pagehide did not release audio"

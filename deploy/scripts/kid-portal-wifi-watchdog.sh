@@ -4,7 +4,10 @@ set -euo pipefail
 LOG_TAG="kid-portal-wifi-watchdog"
 PING_COUNT="${KID_PORTAL_WIFI_WATCHDOG_PING_COUNT:-2}"
 PING_TIMEOUT="${KID_PORTAL_WIFI_WATCHDOG_PING_TIMEOUT:-2}"
-RECOVERY_WAIT="${KID_PORTAL_WIFI_WATCHDOG_RECOVERY_WAIT:-8}"
+CONFIRM_WAIT="${KID_PORTAL_WIFI_WATCHDOG_CONFIRM_WAIT:-15}"
+RECOVERY_WAIT="${KID_PORTAL_WIFI_WATCHDOG_RECOVERY_WAIT:-15}"
+RECOVERY_COOLDOWN="${KID_PORTAL_WIFI_WATCHDOG_RECOVERY_COOLDOWN:-180}"
+RECOVERY_STAMP="${KID_PORTAL_WIFI_WATCHDOG_RECOVERY_STAMP:-/run/kid-portal-wifi-recovery-at}"
 
 log() {
   logger -t "$LOG_TAG" "$*"
@@ -12,7 +15,7 @@ log() {
 }
 
 gateway() {
-  ip route show default 2>/dev/null | awk '$5 == "wlan0" {print $3; exit} $1 == "default" {print $3; exit}'
+  ip -4 route show default dev wlan0 2>/dev/null | awk '$1 == "default" && $2 == "via" {print $3; exit}'
 }
 
 active_wifi_connection() {
@@ -32,6 +35,25 @@ GW="$(gateway)"
 if ping_gateway "$GW"; then
   exit 0
 fi
+
+sleep "$CONFIRM_WAIT"
+GW="$(gateway)"
+if ping_gateway "$GW"; then
+  log "Wi-Fi gateway reachable on recheck; no recovery needed"
+  exit 0
+fi
+
+NOW="$(date +%s)"
+LAST_RECOVERY=0
+if [[ -r "$RECOVERY_STAMP" ]]; then
+  read -r LAST_RECOVERY < "$RECOVERY_STAMP" || LAST_RECOVERY=0
+fi
+if [[ "$LAST_RECOVERY" =~ ^[0-9]{1,10}$ ]] &&
+  (( NOW >= 10#$LAST_RECOVERY && NOW - 10#$LAST_RECOVERY < RECOVERY_COOLDOWN )); then
+  log "Wi-Fi gateway still unreachable; leaving NetworkManager to retry during recovery cooldown"
+  exit 0
+fi
+printf '%s\n' "$NOW" > "$RECOVERY_STAMP"
 
 CONNECTION="$(active_wifi_connection)"
 if [[ -z "$CONNECTION" ]]; then

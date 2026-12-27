@@ -1,9 +1,14 @@
 {
   "manifest_version": 3,
   "name": "Kid Portal Media Guard",
-  "version": "1.0.0",
-  "permissions": ["webNavigation", "tabs"],
+  "version": "1.0.4",
+  "permissions": ["webNavigation", "tabs", "declarativeNetRequestWithHostAccess"],
   "host_permissions": ["<all_urls>"],
+  "declarative_net_request": {
+    "rule_resources": [
+      {"id": "player_ads", "enabled": true, "path": "player-ads.json"}
+    ]
+  },
   "background": {"service_worker": "background.js"},
   "content_scripts": [{
     "matches": ["<all_urls>"],

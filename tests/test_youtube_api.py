@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 import pytest
 
@@ -56,3 +58,25 @@ def test_quota_error_is_redacted_and_actionable():
     assert error.value.status_code == 429
     assert "quota" in error.value.detail.lower()
     assert "secret" not in error.value.detail
+
+
+@pytest.mark.parametrize(
+    ("failure", "message"),
+    [(httpx.ConnectTimeout, "respond in time"), (httpx.ConnectError, "network connection")],
+)
+@pytest.mark.parametrize("operation", ["search", "get_video"])
+def test_network_failure_is_actionable_without_exposing_key(monkeypatch, failure, message, operation):
+    def reject(request):
+        raise failure(str(request.url), request=request)
+
+    client = httpx.AsyncClient
+    transport = httpx.MockTransport(reject)
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kwargs: client(transport=transport, **kwargs))
+
+    service = YouTubeApiService(api_key="secret-test-key")
+    with pytest.raises(YouTubeApiError) as error:
+        asyncio.run(getattr(service, operation)("example"))
+
+    assert error.value.status_code == 503
+    assert message in error.value.detail
+    assert "secret-test-key" not in error.value.detail

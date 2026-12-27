@@ -29,11 +29,8 @@
     stopAll(true);
   }, {capture: true});
   window.addEventListener("pageshow", () => { leaving = false; }, {capture: true});
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopAll(false);
-  }, {capture: true});
   document.addEventListener("play", (event) => {
-    if (leaving || document.hidden) stopMedia(event.target, leaving);
+    if (leaving) stopMedia(event.target, true);
   }, {capture: true});
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type === "stop-media") {

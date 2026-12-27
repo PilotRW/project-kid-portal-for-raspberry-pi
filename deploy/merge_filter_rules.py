@@ -86,6 +86,12 @@ def main() -> int:
     ]
     append_unique(target.setdefault("approval_keywords", []), sorted(APPROVAL_NOT_BLOCKED))
 
+    default_blocks = {str(value).casefold() for value in defaults.get("blocked_keywords", [])}
+    target["approval_keywords"] = [
+        value for value in target["approval_keywords"]
+        if str(value).casefold() not in default_blocks
+    ]
+
     target_path.write_text(json.dumps(target_config, ensure_ascii=False, indent=2) + "\n")
     print(
         "merged",

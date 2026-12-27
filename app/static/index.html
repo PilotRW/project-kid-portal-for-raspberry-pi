@@ -1,27 +1,49 @@
 <!doctype html>
-<html lang="en">
+<html lang="uk">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Kid Portal</title>
     <link rel="stylesheet" href="/static/styles.css?v=20260927-01">
+    <link rel="stylesheet" href="/static/portal.css?v=2">
   </head>
-  <body>
+  <body class="portal">
     <main class="shell">
       <section id="home" class="view active">
         <header class="home-header">
-          <div>
-            <p class="eyebrow">Family Kiosk</p>
-            <h1>Kid Portal</h1>
+          <h1 class="portal-brand" translate="no">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.9a1 1 0 0 1 1.5-.86l14 8.1a1 1 0 0 1 0 1.72l-14 8.1A1 1 0 0 1 5 20.1z"/></svg>
+            <span>kid portal</span>
+          </h1>
+          <div class="home-actions">
+            <a class="settings-icon-button" href="/admin?source=kiosk" aria-label="Налаштування" title="Налаштування">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.08A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.08A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.08A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.08A1.65 1.65 0 0 0 19.4 15z"/></svg>
+            </a>
+            <time id="portal-clock" class="portal-clock"></time>
           </div>
-          <a class="settings-icon-button" href="/admin?source=kiosk" aria-label="Settings" title="Settings">
-            <span aria-hidden="true">&#9881;</span>
-          </a>
         </header>
-        <div id="tiles" class="tile-grid" role="listbox" aria-label="Portal apps"></div>
+        <section class="home-shelf" aria-labelledby="sources-heading">
+          <h2 id="sources-heading">Джерела</h2>
+          <div id="tiles" class="source-grid"></div>
+          <p id="sources-status" class="status" role="status" hidden></p>
+        </section>
+        <section class="home-shelf" id="recently-watched" aria-labelledby="recent-heading" hidden>
+          <div class="shelf-heading">
+            <h2 id="recent-heading">Нещодавно дивились</h2>
+            <span>YouTube</span>
+          </div>
+          <div class="media-grid"></div>
+        </section>
+        <section class="home-shelf" id="favorite-videos" aria-labelledby="favorite-heading" hidden>
+          <div class="shelf-heading">
+            <h2 id="favorite-heading">Обране</h2>
+            <span>YouTube</span>
+          </div>
+          <div class="media-grid"></div>
+        </section>
       </section>
 
-      <section id="youtube" class="view">
+      <section id="youtube" class="view" lang="en">
         <header class="compact-header">
           <button class="icon-button" data-back aria-label="Back">‹</button>
           <button class="nav-button" data-home type="button">Home</button>
@@ -59,6 +81,7 @@
       <div class="keyboard-preview" id="keyboard-preview"></div>
       <div id="keyboard-keys" class="keyboard-keys"></div>
     </section>
-    <script src="/static/app.js?v=20260927-01"></script>
+    <script src="/static/viewed-videos.js?v=1"></script>
+    <script src="/static/app.js?v=20261208-02"></script>
   </body>
 </html>

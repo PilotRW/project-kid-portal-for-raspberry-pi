@@ -1,0 +1,16 @@
+{
+  "id": "klontv",
+  "base_url": "https://klonua.com",
+  "catalog_paths": {
+    "cartoons": "/multfilmy/",
+    "cartoon_series": "/multserialy/"
+  },
+  "player_hosts": ["ashdi.vip", "tortuga.wtf"],
+  "stream_hosts": [],
+  "media_referer": "https://tortuga.wtf/",
+  "request_timeout_seconds": 15,
+  "max_response_bytes": 2097152,
+  "max_results": 20,
+  "enabled": false,
+  "rights_verified": false
+}

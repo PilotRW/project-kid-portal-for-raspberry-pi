@@ -35,7 +35,8 @@ class YouTubeApiService:
             return self._demo_results(query)
 
         async with httpx.AsyncClient(timeout=10) as client:
-            search_response = await client.get(
+            search_response = await self._request(
+                client,
                 "https://www.googleapis.com/youtube/v3/search",
                 params={
                     "part": "snippet",
@@ -53,7 +54,8 @@ class YouTubeApiService:
             if not video_ids:
                 return []
 
-            details_response = await client.get(
+            details_response = await self._request(
+                client,
                 "https://www.googleapis.com/youtube/v3/videos",
                 params={
                     "part": "snippet,contentDetails,status",
@@ -76,7 +78,8 @@ class YouTubeApiService:
             return next((video for video in self._demo_results(video_id) if video.video_id == video_id), None)
 
         async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.get(
+            response = await self._request(
+                client,
                 "https://www.googleapis.com/youtube/v3/videos",
                 params={
                     "part": "snippet,contentDetails,status",
@@ -89,6 +92,17 @@ class YouTubeApiService:
         if not item or not item.get("status", {}).get("embeddable", True):
             return None
         return self._candidate_from_details(item)
+
+    @staticmethod
+    async def _request(
+        client: httpx.AsyncClient, url: str, *, params: dict[str, str | int]
+    ) -> httpx.Response:
+        try:
+            return await client.get(url, params=params)
+        except httpx.TimeoutException:
+            raise YouTubeApiError(503, "YouTube did not respond in time. Try again shortly.") from None
+        except httpx.RequestError:
+            raise YouTubeApiError(503, "Could not connect to YouTube. Check the kiosk network connection.") from None
 
     def _candidate_from_item(self, item: dict, details_by_id: dict[str, dict]) -> VideoCandidate:
         video_id = item["id"]["videoId"]

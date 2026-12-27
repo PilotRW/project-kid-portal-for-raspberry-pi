@@ -480,12 +480,27 @@ def set_network_access_state(enabled: bool) -> NetworkAccessState:
     return NetworkAccessState(content_lan_enabled=enabled)
 
 
-def render_watch_page(video_id: str, limit_reached: bool = False, blocked_message: str | None = None) -> str:
+def render_watch_page(
+    video_id: str,
+    limit_reached: bool = False,
+    blocked_message: str | None = None,
+    evaluated: EvaluatedVideo | None = None,
+    start: int = 0,
+) -> str:
     safe_video_id = escape(video_id, quote=True)
     iframe_src = "" if limit_reached or blocked_message else (
         f"https://www.youtube-nocookie.com/embed/{safe_video_id}"
         "?autoplay=1&rel=0&modestbranding=1&playsinline=1&disablekb=1&fs=1&enablejsapi=1&origin=http://127.0.0.1:8080"
     )
+    metadata = {}
+    if iframe_src and evaluated:
+        metadata = evaluated.video.model_dump(
+            include={"video_id", "title", "channel_title", "thumbnail_url", "duration_seconds"}
+        )
+        metadata["requires_approval"] = evaluated.decision == Decision.REQUIRE_PARENT_APPROVAL
+        duration = evaluated.video.duration_seconds or 0
+        if 5 <= start < duration - 5:
+            iframe_src += f"&start={start}"
     return (
         (STATIC_DIR / "watch.html")
         .read_text(encoding="utf-8")
@@ -493,6 +508,7 @@ def render_watch_page(video_id: str, limit_reached: bool = False, blocked_messag
         .replace("__IFRAME_SRC__", iframe_src)
         .replace("__LIMIT_REACHED__", "true" if limit_reached else "false")
         .replace("__BLOCKED_MESSAGE_JSON__", json.dumps(blocked_message or ""))
+        .replace("__VIDEO_METADATA__", escape(json.dumps(metadata), quote=True))
     )
 
 
@@ -948,7 +964,7 @@ async def read_software_update(request: ParentPinRequest, http_request: Request)
 
 
 @app.get("/youtube/watch/{video_id}", response_class=HTMLResponse)
-async def watch_youtube(video_id: str) -> str:
+async def watch_youtube(video_id: str, start: int = Query(default=0, ge=0)) -> str:
     if not YOUTUBE_VIDEO_ID_RE.match(video_id):
         raise HTTPException(status_code=400, detail="Invalid YouTube video id")
     config = get_config()
@@ -960,7 +976,7 @@ async def watch_youtube(video_id: str) -> str:
         return render_watch_page(video_id, blocked_message="This video is blocked by Kid Portal filters.")
     if evaluated.decision == Decision.REQUIRE_PARENT_APPROVAL and not is_youtube_video_approved(video_id):
         return render_watch_page(video_id, blocked_message="Parent approval is required for this video.")
-    return render_watch_page(video_id)
+    return render_watch_page(video_id, evaluated=evaluated, start=start)
 
 
 @app.get("/api/policies/chromium")

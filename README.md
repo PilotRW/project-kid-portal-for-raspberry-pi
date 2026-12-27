@@ -38,7 +38,7 @@ Open `http://127.0.0.1:8080`.
 
 On the Pi, Chromium uses `http://127.0.0.1:8080/` over HDMI. LAN access to content on port `8080` is closed by default and can be opened from Settings when needed.
 
-The kiosk loads only its internal Media Guard extension. It pauses media in hidden documents, releases audio/video sources when a page or iframe unloads, and closes other tabs in the kiosk window when the Home page opens. This also covers third-party players such as Rezka; Home from the keyboard and phone remote uses the same browser navigation.
+The kiosk loads only its internal Media Guard extension. It releases audio/video sources when a page or iframe unloads and closes other tabs in the kiosk window when the Home page opens. Temporary visibility changes during player setup or fullscreen do not force a pause. This also covers third-party players such as Rezka; Home from the keyboard and phone remote uses the same browser navigation.
 
 Browser regression checks for the guard run in an isolated Chromium profile with synthetic audio, without changing the running kiosk:
 
@@ -104,6 +104,10 @@ sudo kid-portal-reset-parent-pin 1234
 ```
 
 This recovery tool edits `/etc/kid-portal/config.json` directly and is not exposed to the web app or sudoers rules.
+
+## Online Source Experiments
+
+The current priority for additional media is third-party HTTP/HLS streaming, without torrent/P2P distribution or a locally stored video library. A read-only KlonTV diagnostic adapter is available; it is not exposed to the child kiosk. The first live check returned valid catalog/search metadata but a region-denied player, so actual HLS playback and parental title approval have not been enabled. See [docs/online-sources-poc.md](docs/online-sources-poc.md) for measured results, commands and the next implementation gate. Jellyfin and a personal file server remain a separate future option.
 
 ## Raspberry Pi Deployment
 

@@ -1,0 +1,51 @@
+[
+  {
+    "id": 1,
+    "action": {"type": "block"},
+    "condition": {
+      "initiatorDomains": ["kurolesya.link"],
+      "regexFilter": "^https?://[^/?#]+/([^?#]*/)?vast([.]xml)?([/?]|$)",
+      "resourceTypes": ["xmlhttprequest", "script", "sub_frame"]
+    }
+  },
+  {
+    "id": 2,
+    "action": {"type": "block"},
+    "condition": {
+      "initiatorDomains": ["kurolesya.link"],
+      "urlFilter": "||wrapper.bracdn.online/wrapper"
+    }
+  },
+  {
+    "id": 3,
+    "action": {"type": "block"},
+    "condition": {
+      "initiatorDomains": ["kurolesya.link"],
+      "urlFilter": "||yandex.ru/ads/adfox/"
+    }
+  },
+  {
+    "id": 4,
+    "action": {"type": "block"},
+    "condition": {
+      "initiatorDomains": ["kurolesya.link"],
+      "domainType": "thirdParty",
+      "regexFilter": "^https?://[^/?#]+/([^?#]*/)?c/z/xml([/?]|$)",
+      "resourceTypes": ["xmlhttprequest", "script", "sub_frame"]
+    }
+  },
+  {
+    "id": 5,
+    "action": {"type": "block"},
+    "condition": {
+      "initiatorDomains": ["kurolesya.link"],
+      "domainType": "thirdParty",
+      "excludedRequestDomains": ["mvapspdmpg.com", "korotinushka.org", "hdrezka.pl"],
+      "resourceTypes": ["xmlhttprequest"],
+      "responseHeaders": [{
+        "header": "content-type",
+        "values": ["text/xml", "text/xml;*", "application/xml", "application/xml;*"]
+      }]
+    }
+  }
+]
